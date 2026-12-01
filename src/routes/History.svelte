@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
   import ProgressChart from '../components/ProgressChart.svelte';
-  import { chartSeries } from '../lib/charts.ts';
+  import { chartSeries, trends } from '../lib/charts.ts';
   import { db, getProgramme } from '../lib/state.svelte.ts';
   import { describePlan, isLogged, flatten, statusOf } from '../lib/core.ts';
   import { fmtRecorded, recordUnits } from '../lib/record.ts';
@@ -34,6 +34,8 @@
 
   // Done and missed workouts, oldest first: the charts' x axis.
   const series = $derived(chartSeries(rows.map((r) => r.ex), [...columns].reverse()));
+  // Up or down since the last time, for the arrows in the table's cells.
+  const trend = $derived(trends(series));
 
   // Table or charts. Remembered on this device.
   const VIEW_KEY = 'workouts:history-view';
@@ -114,6 +116,7 @@
       {:else}
         {@const present = flatten(w.items).find((f) => f.ex.id === ex.id)}
         {@const r = w.results[ex.id]}
+        {@const move = trend.get(`${ex.id}:${w.id}`)}
         <td class={r?.feel ?? ''}>
           {#if r?.dumbbells}<span class="db" title="Dumbbells: weight per dumbbell"><Icon name="dumbbell" size={14} /></span><span class="sr">Dumbbells, </span>{/if}
           {#if !present}
@@ -132,6 +135,7 @@
             <span class="muted">{r?.setsDone ?? 0}/{present.sets}</span>
           {/if}
           {#if r?.feel}<span class="sr">, felt {r.feel}</span>{/if}
+          {#if move}<span class="trend"><Icon name={move === 'up' ? 'up-right' : 'down-right'} size={14} /></span><span class="sr">, {move} since last time</span>{/if}
         </td>
       {/if}
     {/snippet}
@@ -208,6 +212,9 @@
   .easy { --feel: var(--ok); }
   .hard { --feel: var(--warn); }
   .failed { --feel: var(--bad); }
+  /* Up or down since last time: a small arrow in the cell's bottom corner. */
+  td { position: relative; }
+  .trend { position: absolute; right: 0.25rem; bottom: 0.25rem; display: flex; color: var(--muted); }
   .db { display: inline-flex; vertical-align: -0.125em; margin-inline-end: 0.125rem; opacity: 0.8; }
   td :global(.muted) { font-size: inherit; }
   /* The programme's description, under the table. */

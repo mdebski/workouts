@@ -111,3 +111,27 @@ export function niceTicks(kind: ChartKind, min: number, max: number, target = 4)
   for (let t = lo; t <= hi + step / 1000; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
   return { ticks, lo, hi };
 }
+
+export type Trend = 'up' | 'down';
+
+/**
+ * For the history table: whether each workout's values went up or down since the last
+ * workout that recorded them, keyed by `${exerciseId}:${workoutId}`. Each value (the first
+ * weight, the second, a time…) is compared with its own last one; a workout gets an arrow
+ * only when its values moved one way. No change, or some up and some down, gets none.
+ */
+export function trends(series: ChartSeries[]): Map<string, Trend> {
+  const moves = new Map<string, Set<Trend>>();
+  for (const s of series) {
+    for (let i = 1; i < s.points.length; i++) {
+      const d = s.points[i].value - s.points[i - 1].value;
+      if (Math.abs(d) < 1e-9) continue;
+      const key = `${s.exercise.id}:${s.points[i].workoutId}`;
+      if (!moves.has(key)) moves.set(key, new Set());
+      moves.get(key)!.add(d > 0 ? 'up' : 'down');
+    }
+  }
+  const out = new Map<string, Trend>();
+  for (const [key, set] of moves) if (set.size === 1) out.set(key, [...set][0]);
+  return out;
+}

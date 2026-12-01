@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { chartSeries, fmtChange, fmtChartValue, niceTicks } from '../src/lib/charts.ts';
+import { chartSeries, fmtChange, fmtChartValue, niceTicks, trends } from '../src/lib/charts.ts';
 import type { Exercise, Workout } from '../src/lib/types.ts';
 
 const squat: Exercise = { id: 'sq', name: 'Squat', type: 'reps', sets: 3, reps: 5, record: ['weight', 'weight', 'note'] };
@@ -51,4 +51,11 @@ test('nice ticks cover the range', () => {
   assert.deepEqual(niceTicks('time', 50, 170).ticks, [30, 60, 90, 120, 150, 180]);
   const flat = niceTicks('weight', 40, 40);
   assert.ok(flat.lo < 40 && flat.hi > 40);
+});
+
+test('trends: up or down since the last recorded value, nothing when unchanged or mixed', () => {
+  const two: Exercise = { id: 'tw', name: 'Two', type: 'reps', sets: 3, reps: 5, record: ['weight', 'weight'] };
+  const t = (date: string, a: number | null, b: number | null) => w(date, { tw: { setsDone: 3, values: [a, b] } }, [two]);
+  const done = [t('2026-01-01', 10, 20), t('2026-01-02', 12, 20), t('2026-01-03', 12, 20), t('2026-01-04', 11, null), t('2026-01-05', 12, 18), t('2026-01-06', null, 16)];
+  assert.deepEqual([...trends(chartSeries([two], done))], [['tw:2026-01-02', 'up'], ['tw:2026-01-04', 'down'], ['tw:2026-01-06', 'down']]);
 });
