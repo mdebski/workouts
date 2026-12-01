@@ -138,12 +138,37 @@ export function parseReading(text: string): number | undefined {
 
 // ---- Smoothing -----------------------------------------------------------------
 
-/** Ranges long enough that day-to-day noise hides the trend: shown as a moving average. */
+/** Ranges long enough that day-to-day noise can hide the trend: shown as an average, if the data is long enough too. */
 export const isSmoothed = (range: Range) => range === '6m' || range === '1y' || range === 'all';
 
-/** How many days the average spans: two weeks over six months, longer as the span grows. */
+/** Readings spanning up to this many days are drawn as they are: as much as the 3M view shows. */
+export const SMOOTH_FROM_DAYS = 92;
+
+/** How many days the average spans, for readings spanning `spanDays`: two weeks over six months, longer as it grows. */
 export function smoothingDays(spanDays: number): number {
   return Math.max(14, Math.round(spanDays / 13 / 7) * 7);
+}
+
+/**
+ * The average's width for readings shown in a range, from how long they actually span, not
+ * how long the range is: six months chosen with two weeks of readings shows the readings.
+ * 0 means no averaging.
+ */
+export function trendWindow(range: Range, shown: Pick<BodyEntry, 'date'>[]): number {
+  if (!isSmoothed(range) || shown.length < 2) return 0;
+  const span = diffDays(shown[0].date, shown[shown.length - 1].date);
+  return span > SMOOTH_FROM_DAYS ? smoothingDays(span) : 0;
+}
+
+/** A chart's points: `x` is days since the first reading (time of day as a fraction), so the axis is time. */
+export interface BodyPoint { x: number; value: number; date: ISODate; time?: string }
+
+/** What a chart draws for some readings (oldest first): the readings, or their average when `window` is set. */
+export function bodyPoints(shown: BodyEntry[], window: number): BodyPoint[] {
+  if (!shown.length) return [];
+  const start = shown[0].date;
+  if (!window) return shown.map((e) => ({ x: dayPosition(start, e), value: e.value, date: e.date, ...(e.time ? { time: e.time } : {}) }));
+  return smooth(shown, window).map((p) => ({ x: diffDays(start, p.date), value: p.value, date: p.date }));
 }
 
 /**

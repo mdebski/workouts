@@ -4,9 +4,7 @@
   import Sheet from '../components/Sheet.svelte';
   import LineChart from '../components/LineChart.svelte';
   import { addReadings, db, removeMeasure, removeReading, saveMeasure } from '../lib/state.svelte.ts';
-  import { RANGES, byWhen, dayPosition, fmtBodyChange, fmtReading, isSmoothed, parseReading, rangeStart, readings, smooth, smoothingDays, type Range } from '../lib/body.ts';
-  import { diffDays } from '../lib/dates.ts';
-  import type { BodyEntry } from '../lib/types.ts';
+  import { RANGES, bodyPoints, byWhen, fmtBodyChange, fmtReading, parseReading, rangeStart, readings, trendWindow, type Range } from '../lib/body.ts';
   import { niceTicks } from '../lib/charts.ts';
   import { fmtDayAuto, fmtShort, today as todayISO } from '../lib/dates.ts';
   import { uid } from '../lib/core.ts';
@@ -90,19 +88,6 @@
     measureOpen = false;
   }
 
-  /**
-   * What a chart draws: the readings themselves over a month or three; over longer ranges
-   * only their moving average, since day-to-day swings would hide the trend.
-   */
-  function plotted(shown: BodyEntry[]): { points: { x: number; value: number; date: string; time?: string }[]; window: number } {
-    if (!shown.length) return { points: [], window: 0 };
-    const start = shown[0].date;
-    if (!isSmoothed(range)) return { points: shown.map((e) => ({ x: dayPosition(start, e), value: e.value, date: e.date, time: e.time })), window: 0 };
-    const days = RANGES.find((r) => r.id === range)!.days ?? diffDays(start, shown[shown.length - 1].date);
-    const window = smoothingDays(days);
-    return { points: smooth(shown, window).map((p) => ({ x: diffDays(start, p.date), value: p.value, date: p.date })), window };
-  }
-
   // Each measure's list of readings, opened under its chart.
   let listOpen = $state<Record<string, boolean>>({});
 </script>
@@ -122,8 +107,9 @@
 {#each db.body.measures as m (m.id)}
   {@const all = readings(db.body, m.id)}
   {@const shown = readings(db.body, m.id, from)}
-  {@const plot = plotted(shown)}
-  {@const pts = plot.points}
+  {@const plot = { window: trendWindow(range, shown) }}
+  <!-- Placed by date: x is days since the first reading shown. -->
+  {@const pts = bodyPoints(shown, plot.window)}
   {@const fmtPlot = (v: number) => fmtReading(v, m.unit, plot.window > 0)}
   {@const latest = all.at(-1)}
   {@const fmt = (v: number) => fmtReading(v, m.unit)}

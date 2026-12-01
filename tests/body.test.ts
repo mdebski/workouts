@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { cleanBody, dayPosition, emptyBody, mergeBody, rangeStart, readings, smooth, smoothingDays, fmtReading, fmtBodyChange } from '../src/lib/body.ts';
+import { cleanBody, dayPosition, emptyBody, mergeBody, rangeStart, readings, smooth, smoothingDays, fmtReading, fmtBodyChange, trendWindow, bodyPoints } from '../src/lib/body.ts';
 import { migrate } from '../src/lib/core.ts';
 
 test('older data gets the default measures', () => {
@@ -59,4 +59,20 @@ test('averages are rounded coarser than readings', () => {
   assert.equal(fmtReading(1903.6, 'kcal', true), '1904 kcal');
   assert.equal(fmtBodyChange(80, 80.02, 'kg', true), '');
   assert.equal(fmtBodyChange(80, 79.36, '%', true), '−0.6%');
+});
+
+test('averaging depends on how long the readings span, not on the range chosen', () => {
+  const day = (d: string) => ({ date: d });
+  const twoWeeks = [day('2026-11-17'), day('2026-12-01')];
+  assert.equal(trendWindow('6m', twoWeeks), 0, 'six months chosen, two weeks of readings: as they are');
+  assert.equal(trendWindow('all', [day('2026-08-01'), day('2026-10-31')]), 0, 'three months of readings: as they are');
+  assert.equal(trendWindow('all', [day('2026-06-01'), day('2026-12-01')]), 14);
+  assert.equal(trendWindow('1y', [day('2025-12-01'), day('2026-12-01')]), 28);
+  assert.equal(trendWindow('3m', [day('2026-09-01'), day('2026-12-01')]), 0, '3M is never averaged');
+});
+
+test('chart points are placed by date, gaps and all', () => {
+  const e = (date: string, value: number, time?: string) => ({ id: date, measureId: 'weight', date, value, ...(time ? { time } : {}) });
+  const pts = bodyPoints([e('2026-01-01', 80, '06:00'), e('2026-01-02', 81, '18:00'), e('2026-01-31', 79)], 0);
+  assert.deepEqual(pts.map((p) => p.x), [0.25, 1.75, 30.5]);
 });
