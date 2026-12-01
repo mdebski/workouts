@@ -138,9 +138,33 @@ export interface Settings {
   emoji: string[];
 }
 
+/** Something measured about the body now and then: weight, body fat, BMR, a waist… */
+export interface Measure {
+  id: string;
+  name: string;
+  /** Shown after values: "kg", "%", "kcal", "cm". May be empty. */
+  unit: string;
+}
+
+/** One reading of a measure. */
+export interface BodyEntry {
+  id: string;
+  measureId: string;
+  date: ISODate;
+  /** "HH:MM", when known (scales record it), to order several readings on one day. */
+  time?: string;
+  value: number;
+}
+
+export interface Body {
+  measures: Measure[];
+  entries: BodyEntry[];
+}
+
 export interface Data {
   version: 1;
   programmes: Programme[];
   workouts: Workout[];
   settings: Settings;
+  body: Body;
 }

@@ -5,6 +5,9 @@
   import Sheet from '../components/Sheet.svelte';
   import { db, mergeIn, rememberEmoji, replaceAll, snapshot } from '../lib/state.svelte.ts';
   import { fmtNum, mergeData, migrate, type MergeSummary } from '../lib/core.ts';
+  import { mergeBody } from '../lib/body.ts';
+  import { bodyFrom, parseBodyTable, type BodyImport, type ImportColumn } from '../lib/bodyImport.ts';
+  import { fmtShort } from '../lib/dates.ts';
   import type { Data } from '../lib/types.ts';
   import { today } from '../lib/dates.ts';
   import { beepVolume, setBeepVolume } from '../lib/timer.svelte.ts';
@@ -103,6 +106,44 @@
     pending = undefined;
   }
 
+  // ---- Body data from a file: a scale's export or a spreadsheet. ----
+  let bodyOpen = $state(false);
+  let bodyFile = $state('');
+  let bodyParsed = $state.raw<BodyImport>();
+  let chosen = $state<Record<number, boolean>>({});
+  const isChosen = (c: ImportColumn) => !!chosen[c.index];
+
+  async function importBody(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    message = error = '';
+    try {
+      bodyParsed = parseBodyTable(await file.text(), db.body.measures);
+      chosen = Object.fromEntries(bodyParsed.columns.map((c) => [c.index, c.wanted]));
+      bodyFile = file.name;
+      bodyOpen = true;
+    } catch (err) {
+      error = `That file couldn't be read. ${err instanceof Error ? err.message : ''}`;
+    }
+  }
+  // What adding would do, worked out on a copy as the ticks change.
+  const bodyPreview = $derived(bodyParsed ? mergeBody(structuredClone(snapshot().body), bodyFrom(bodyParsed, isChosen)) : undefined);
+  const bodySpan = $derived.by(() => {
+    const dates = bodyParsed?.rows.map((r) => r.date).sort() ?? [];
+    return dates.length ? `${fmtShort(dates[0])} ${dates[0].slice(0, 4)} – ${fmtShort(dates.at(-1)!)} ${dates.at(-1)!.slice(0, 4)}` : '';
+  });
+
+  function addBody() {
+    if (!bodyParsed) return;
+    const s = mergeIn({ ...snapshot(), programmes: [], workouts: [], body: bodyFrom(bodyParsed, isChosen) }).body;
+    message = s.entriesAdded
+      ? `Added ${plural(s.entriesAdded, 'reading')}${s.measuresAdded ? ` and ${plural(s.measuresAdded, 'new measurement')}` : ''}${s.entriesSkipped ? `; ${plural(s.entriesSkipped, 'reading')} already here` : ''}.`
+      : 'Every reading in that file is already here.';
+    bodyOpen = false;
+    bodyParsed = undefined;
+  }
+
   const built = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(import.meta.env.VITE_BUILD_TIME));
   /** How long this start of the app took (recorded in main.ts). */
   const startup = (() => {
@@ -182,11 +223,12 @@
     <!-- No accept filter: iOS greys out files whose type it doesn't know, such as older .json5
          backups. The contents are checked on import instead. -->
     <label class="btn grow">Import<input type="file" onchange={importData} hidden /></label>
+    <label class="btn grow body-import">Import body data<input type="file" onchange={importBody} hidden /></label>
   </div>
   {#if message}<p class="muted" role="status">{message}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <p class="muted">
-    {plural(db.programmes.length, 'programme')} · {plural(db.workouts.length, 'workout')}
+    {plural(db.programmes.length, 'programme')} · {plural(db.workouts.length, 'workout')} · {plural(db.body.entries.length, 'body reading')}
     {#if persisted !== undefined} · {persisted ? 'storage is protected' : 'storage may be cleared by the browser if space runs low'}{/if}
   </p>
 </div>
@@ -250,7 +292,37 @@
   <button class="btn danger wide replace" onclick={doReplace}>Replace everything instead</button>
 </Sheet>
 
+<Sheet bind:open={bodyOpen} label="Import body data">
+  <h2 class="sheet-title">Import {bodyFile}</h2>
+  {#if bodyParsed}
+    <p class="muted">{plural(bodyParsed.rows.length, 'row')}, {bodySpan}{bodyParsed.skippedRows ? `; ${plural(bodyParsed.skippedRows, 'row')} without a date left out` : ''}.</p>
+    <fieldset class="cols-pick">
+      <legend>Columns to import</legend>
+      {#each bodyParsed.columns as c (c.index)}
+        <label class="pick">
+          <input type="checkbox" bind:checked={chosen[c.index]} />
+          <span class="grow"><strong>{c.name}</strong>{#if c.unit}<span class="muted">{' · '}{c.unit}</span>{/if}</span>
+          <span class="muted">{c.wanted ? '' : 'new · '}{c.count}</span>
+        </label>
+      {/each}
+    </fieldset>
+    {#if bodyPreview}
+      <ul class="what">
+        <li>Adds <strong>{plural(bodyPreview.entriesAdded, 'reading')}</strong>{#if bodyPreview.measuresAdded} and <strong>{plural(bodyPreview.measuresAdded, 'new measurement')}</strong>{/if}</li>
+        {#if bodyPreview.entriesSkipped}<li>Leaves out <strong>{plural(bodyPreview.entriesSkipped, 'reading')}</strong> already here</li>{/if}
+      </ul>
+    {/if}
+    <button class="btn primary wide" onclick={addBody} disabled={!bodyPreview?.entriesAdded}>Add readings</button>
+  {/if}
+</Sheet>
+
 <style>
+  /* Its own row under Export and Import. */
+  .actions .body-import { flex: 1 0 100%; }
+  .cols-pick { margin: 0.75rem 0 0; }
+  .pick { display: flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; border-top: 1px solid var(--raise); cursor: pointer; }
+  .pick input { width: 1.25rem; height: 1.25rem; flex: none; }
+  .pick .grow { flex: 1; min-width: 0; }
   .sheet-title { color: var(--text); font-size: 1.125rem; margin: 0 0 0.25rem; }
   .what { margin: 0.75rem 0 1rem; padding-left: 1.25rem; display: grid; gap: 0.25rem; }
   .replace { margin-top: 0.5rem; }

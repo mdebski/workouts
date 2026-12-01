@@ -11,13 +11,15 @@
   import Settings from './routes/Settings.svelte';
   import AddProgramme from './routes/AddProgramme.svelte';
   import Search from './routes/Search.svelte';
+  import Body from './routes/Body.svelte';
 
   const route = $derived(router.route);
 
-  // Swipe left / right: between the two main tabs, and between workouts of the same name.
+  // Swipe left / right: between the three main tabs, and between workouts of the same name.
   const gestures = $derived.by((): SwipeHandlers => {
     if (route.name === 'agenda') return { left: () => go('/programmes') };
-    if (route.name === 'programmes') return { right: () => go('/') };
+    if (route.name === 'programmes') return { right: () => go('/'), left: () => go('/body') };
+    if (route.name === 'body') return { right: () => go('/programmes') };
     if (route.name === 'workout') {
       const w = getWorkout(route.id!);
       const { prev, next } = w ? neighbours(db, w) : {};
@@ -47,6 +49,8 @@
   {:else if route.name === 'search'}
     <!-- Re-created when a link brings a different query; typing only rewrites the address, so it doesn't. -->
     {#key route.query.get('q')}<Search />{/key}
+  {:else if route.name === 'body'}
+    <Body />
   {:else if route.name === 'settings'}
     <Settings />
   {:else}

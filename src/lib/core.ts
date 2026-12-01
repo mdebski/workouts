@@ -3,6 +3,7 @@ import { lastDay, occurrences } from './schedule.ts';
 import { formatDuration } from './duration.ts';
 import { cleanValues, describeRecord, fmtNum, gradeRank, hasRecorded, isGradeKind, isNumberKind, legacyRecord, legacyValues, valuesFor } from './record.ts';
 import { itemsAt, repSteps, weekStep } from './progression.ts';
+import { cleanBody, emptyBody, mergeBody, type BodyMergeSummary } from './body.ts';
 import type { Data, Exercise, ISODate, Item, Programme, RecordKind, RecordValue, Result, Step, Workout } from './types.ts';
 
 export { fmtNum, hasRecorded } from './record.ts';
@@ -19,6 +20,7 @@ export const emptyData = (): Data => ({
   programmes: [],
   workouts: [],
   settings: { weightSteps: [1.25, 2.5, 5], emoji: ['🏋️', '🏃', '🧘'] },
+  body: emptyBody(),
 });
 
 /** Accepts anything parsed from storage or an import file and returns valid data, or throws. */
@@ -27,6 +29,8 @@ export function migrate(raw: unknown): Data {
   const r = raw as Partial<Data>;
   if (r.version !== 1) throw new Error(`Unsupported backup version: ${String(r.version)}`);
   if (!Array.isArray(r.programmes) || !Array.isArray(r.workouts)) throw new Error('Backup is missing programmes or workouts');
+  // Body measurements came later: older data starts with the default measures and no readings.
+  r.body = cleanBody(r.body);
   for (const w of r.workouts) {
     if (!w || typeof w.id !== 'string' || !isISODate(w.date) || !Array.isArray(w.items)) throw new Error('Backup contains a malformed workout');
     w.results ??= {};
@@ -153,7 +157,7 @@ export function migrate(raw: unknown): Data {
   const weightSteps = Array.isArray(steps) && steps.every((n) => typeof n === 'number' && n > 0) && steps.length ? steps : emptyData().settings.weightSteps;
   const icons = r.settings?.emoji;
   const emoji = Array.isArray(icons) && icons.every((e) => typeof e === 'string' && e.trim()) ? [...new Set(icons.map((e) => e.trim()))].slice(0, 40) : emptyData().settings.emoji;
-  return { version: 1, programmes: r.programmes, workouts: r.workouts, settings: { weightSteps, emoji } };
+  return { version: 1, programmes: r.programmes, workouts: r.workouts, settings: { weightSteps, emoji }, body: r.body };
 }
 
 // ---- Exercises -------------------------------------------------------------
@@ -358,6 +362,8 @@ export interface MergeSummary {
   workoutsUpdated: number;
   /** Already here (same workout or same programme slot), so left as they are. */
   skipped: number;
+  /** Body measurements and readings. */
+  body: BodyMergeSummary;
 }
 
 /**
@@ -367,7 +373,7 @@ export interface MergeSummary {
  * unless only the backup's has been done. Settings stay as they are here.
  */
 export function mergeData(local: Data, incoming: Data): MergeSummary {
-  const summary: MergeSummary = { programmesAdded: 0, workoutsAdded: 0, workoutsUpdated: 0, skipped: 0 };
+  const summary: MergeSummary = { programmesAdded: 0, workoutsAdded: 0, workoutsUpdated: 0, skipped: 0, body: mergeBody(local.body, incoming.body) };
 
   const programmeIds = new Set(local.programmes.map((p) => p.id));
   for (const p of incoming.programmes) {
@@ -584,6 +590,7 @@ export function programmeBackup(data: Data, id: string, today: ISODate): Data {
     programmes: data.programmes.filter((p) => p.id === id),
     workouts: data.workouts.filter((w) => w.programmeId === id && (w.date < today || isLogged(w))),
     settings: data.settings,
+    body: { measures: [], entries: [] },
   };
 }
 

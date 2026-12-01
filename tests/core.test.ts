@@ -275,7 +275,7 @@ test('merging a backup adds what is missing and keeps what is here', () => {
   there.settings.weightSteps = [10];
 
   const s = mergeData(here, structuredClone(there));
-  assert.deepEqual(s, { programmesAdded: 1, workoutsAdded: 1, workoutsUpdated: 1, skipped: 13 });
+  assert.deepEqual(s, { programmesAdded: 1, workoutsAdded: 1, workoutsUpdated: 1, skipped: 13, body: { measuresAdded: 0, entriesAdded: 0, entriesSkipped: 0 } });
   assert.strictEqual(here.workouts.length, 15);
   assert.strictEqual(mine(here).length, 14, 'no duplicate slots');
   assert.strictEqual(here.workouts.find((w) => w.scheduledDate === '2026-11-02')!.results.pull.values?.[0], 10, 'both done: ours kept');
@@ -284,7 +284,7 @@ test('merging a backup adds what is missing and keeps what is here', () => {
   assert.deepEqual(here.settings.weightSteps, [1.25, 2.5, 5]);
 
   const again = mergeData(here, structuredClone(there));
-  assert.deepEqual(again, { programmesAdded: 0, workoutsAdded: 0, workoutsUpdated: 0, skipped: 15 }, 'importing twice changes nothing');
+  assert.deepEqual(again, { programmesAdded: 0, workoutsAdded: 0, workoutsUpdated: 0, skipped: 15, body: { measuresAdded: 0, entriesAdded: 0, entriesSkipped: 0 } }, 'importing twice changes nothing');
 });
 
 test('recorded values in a few words', () => {

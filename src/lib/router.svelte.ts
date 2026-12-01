@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 
 export interface Route {
-  name: 'agenda' | 'workout' | 'programmes' | 'edit-programme' | 'edit-workout' | 'history' | 'settings' | 'add' | 'search';
+  name: 'agenda' | 'workout' | 'programmes' | 'edit-programme' | 'edit-workout' | 'history' | 'settings' | 'add' | 'search' | 'body';
   id?: string;
   query: URLSearchParams;
 }
@@ -13,6 +13,7 @@ function parse(hash: string): Route {
   if (a === 'w' && b) return { name: c === 'edit' ? 'edit-workout' : 'workout', id: b, query };
   if (a === 'p' && b) return { name: c === 'history' ? 'history' : 'edit-programme', id: b, query };
   if (a === 'programmes') return { name: 'programmes', query };
+  if (a === 'body') return { name: 'body', query };
   if (a === 'add' && b) return { name: 'add', id: b, query };
   if (a === 'search') return { name: 'search', query };
   if (a === 'settings') return { name: 'settings', query };

@@ -1,6 +1,6 @@
 import { emptyData, mergeData, migrate, type MergeSummary, syncProgramme, topUp, restepProgramme, deleteProgramme, deleteProgrammeAndWorkouts, uid, clone } from './core.ts';
 import { today } from './dates.ts';
-import type { Data, Item, Programme, Workout } from './types.ts';
+import type { BodyEntry, Data, Item, Measure, Programme, Workout } from './types.ts';
 
 const KEY = 'workouts:v1';
 
@@ -78,6 +78,7 @@ export function mergeIn(data: Data): MergeSummary {
   const summary = mergeData(local, data);
   db.programmes = local.programmes;
   db.workouts = local.workouts;
+  db.body = local.body;
   // A programme that is new here gets its schedule laid out, so its future workouts appear too.
   for (const p of db.programmes) if (!before.has(p.id)) syncProgramme(db, p, today());
   topUp(db, today());
@@ -94,6 +95,7 @@ export function replaceAll(data: Data): void {
   db.programmes = data.programmes;
   db.workouts = data.workouts;
   db.settings = data.settings;
+  db.body = data.body;
   topUp(db, today());
 }
 
@@ -140,4 +142,26 @@ export function copyOfWorkout(w: Workout): Workout {
     results[id] = { setsDone: 0, values: r.values, ...(r.dumbbells ? { dumbbells: true } : {}) };
   }
   return { id: uid(), name: w.name, emoji: w.emoji, date: '', items: clone(w.items), results };
+}
+
+// ---- Body measurements -----------------------------------------------------
+
+export function addReadings(entries: Omit<BodyEntry, 'id'>[]): void {
+  for (const e of entries) db.body.entries.push({ id: uid(), ...e });
+}
+
+export function removeReading(id: string): void {
+  db.body.entries = db.body.entries.filter((e) => e.id !== id);
+}
+
+export function saveMeasure(m: Measure): void {
+  const i = db.body.measures.findIndex((o) => o.id === m.id);
+  if (i < 0) db.body.measures.push(m);
+  else db.body.measures[i] = m;
+}
+
+/** Deletes a measure and all its readings. */
+export function removeMeasure(id: string): void {
+  db.body.measures = db.body.measures.filter((m) => m.id !== id);
+  db.body.entries = db.body.entries.filter((e) => e.measureId !== id);
 }
