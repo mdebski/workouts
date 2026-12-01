@@ -4,7 +4,9 @@
   import Sheet from '../components/Sheet.svelte';
   import LineChart from '../components/LineChart.svelte';
   import { addReadings, db, removeMeasure, removeReading, saveMeasure } from '../lib/state.svelte.ts';
-  import { RANGES, byWhen, dayPosition, fmtBodyChange, fmtReading, parseReading, rangeStart, readings, type Range } from '../lib/body.ts';
+  import { RANGES, byWhen, dayPosition, fmtBodyChange, fmtReading, isSmoothed, parseReading, rangeStart, readings, smooth, smoothingDays, type Range } from '../lib/body.ts';
+  import { diffDays } from '../lib/dates.ts';
+  import type { BodyEntry } from '../lib/types.ts';
   import { niceTicks } from '../lib/charts.ts';
   import { fmtDayAuto, fmtShort, today as todayISO } from '../lib/dates.ts';
   import { uid } from '../lib/core.ts';
@@ -88,6 +90,19 @@
     measureOpen = false;
   }
 
+  /**
+   * What a chart draws: the readings themselves over a month or three; over longer ranges
+   * only their moving average, since day-to-day swings would hide the trend.
+   */
+  function plotted(shown: BodyEntry[]): { points: { x: number; value: number; date: string; time?: string }[]; window: number } {
+    if (!shown.length) return { points: [], window: 0 };
+    const start = shown[0].date;
+    if (!isSmoothed(range)) return { points: shown.map((e) => ({ x: dayPosition(start, e), value: e.value, date: e.date, time: e.time })), window: 0 };
+    const days = RANGES.find((r) => r.id === range)!.days ?? diffDays(start, shown[shown.length - 1].date);
+    const window = smoothingDays(days);
+    return { points: smooth(shown, window).map((p) => ({ x: diffDays(start, p.date), value: p.value, date: p.date })), window };
+  }
+
   // Each measure's list of readings, opened under its chart.
   let listOpen = $state<Record<string, boolean>>({});
 </script>
@@ -107,6 +122,9 @@
 {#each db.body.measures as m (m.id)}
   {@const all = readings(db.body, m.id)}
   {@const shown = readings(db.body, m.id, from)}
+  {@const plot = plotted(shown)}
+  {@const pts = plot.points}
+  {@const fmtPlot = (v: number) => fmtReading(v, m.unit, plot.window > 0)}
   {@const latest = all.at(-1)}
   {@const fmt = (v: number) => fmtReading(v, m.unit)}
   <section class="card measure" aria-labelledby="m-{m.id}">
@@ -117,22 +135,24 @@
       </div>
       <div class="now">
         {#if latest}<span class="value">{fmt(latest.value)}</span>{/if}
-        {#if shown.length > 1}
-          {@const change = fmtBodyChange(shown[0].value, shown[shown.length - 1].value, m.unit)}
-          <span class="muted">{change ? `${change} since ${fmtShort(shown[0].date)}` : `no change since ${fmtShort(shown[0].date)}`}</span>
+        {#if pts.length > 1}
+          <!-- Smoothed, the change is the trend's: one odd reading at either end doesn't skew it. -->
+          {@const change = fmtBodyChange(pts[0].value, pts[pts.length - 1].value, m.unit, plot.window > 0)}
+          <span class="muted">{change ? `${change} since ${fmtShort(pts[0].date)}` : `no change since ${fmtShort(pts[0].date)}`}</span>
         {/if}
       </div>
       <button class="icon-btn edit" aria-label="Edit {m.name}" onclick={() => openMeasure(m)}><Icon name="edit" size={18} /></button>
     </div>
 
-    {#if shown.length}
-      {@const scale = niceTicks('count', Math.min(...shown.map((e) => e.value)), Math.max(...shown.map((e) => e.value)))}
+    {#if pts.length}
+      {@const scale = niceTicks('count', Math.min(...pts.map((p) => p.value)), Math.max(...pts.map((p) => p.value)))}
       <!-- Placed in time: readings come when they come, so gaps between them show. -->
       <LineChart
-        points={shown.map((e) => ({ x: dayPosition(shown[0].date, e), value: e.value, date: e.date, time: e.time }))}
-        ticks={scale.ticks} lo={scale.lo} hi={scale.hi} tickLabel={(v) => fmtReading(v, '')} fmtValue={fmt}
-        label="{m.name}, {rangeName}: {shown.length} reading{shown.length === 1 ? '' : 's'}, from {fmt(shown[0].value)} on {fmtShort(shown[0].date)} to {fmt(shown[shown.length - 1].value)} on {fmtShort(shown[shown.length - 1].date)}."
+        points={pts}
+        ticks={scale.ticks} lo={scale.lo} hi={scale.hi} tickLabel={(v) => fmtReading(v, '')} fmtValue={fmtPlot}
+        label="{m.name}, {rangeName}{plot.window ? `, ${plot.window}-day average` : ''}: {shown.length} reading{shown.length === 1 ? '' : 's'}, from {fmtPlot(pts[0].value)} on {fmtShort(pts[0].date)} to {fmtPlot(pts[pts.length - 1].value)} on {fmtShort(pts[pts.length - 1].date)}."
       />
+      {#if plot.window}<p class="muted note">{plot.window}-day average</p>{/if}
     {:else}
       <p class="muted empty">{all.length ? `No readings in the ${rangeName}.` : 'No readings yet.'}</p>
     {/if}
@@ -209,6 +229,7 @@
   .now { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
   .value { font-size: 1.25rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .edit { width: 2.25rem; height: 2.25rem; margin: -0.25rem -0.25rem 0 0; color: var(--muted); }
+  .note { margin: 0 0.25rem; text-align: right; font-size: 0.75rem; }
   .empty { margin: 0.75rem 0.25rem; }
   .actions { margin-top: 0.5rem; }
   .readings { list-style: none; margin: 0.5rem 0 0; padding: 0; max-height: 18rem; overflow: auto; }

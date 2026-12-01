@@ -25,7 +25,8 @@
 </nav>
 
 <style>
-  .tabs { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 0.5rem; }
+  /* Bottoms lined up, so the active tab's underline sits at one height whichever tab it is. */
+  .tabs { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 0.5rem; }
   .tab {
     flex: none; margin: 0; padding: 0.25rem 0 0.125rem;
     font-size: clamp(0.9375rem, 4.1vw, 1.375rem); font-weight: 650; line-height: 1.2; white-space: nowrap;
@@ -34,8 +35,8 @@
   .tab.on { color: var(--text); border-bottom-color: var(--accent); }
   a.tab { color: var(--muted); }
   a.tab:hover { color: var(--text); }
-  /* The icon tab sits on the same baseline as the words, with its underline at the same height. */
-  .tab.icon { display: inline-flex; align-self: flex-end; padding-bottom: 0.0625rem; }
+  /* The icon tab is exactly as tall as a word tab (a line of text, padding and underline), icon centred. */
+  .tab.icon { display: inline-flex; align-items: center; justify-content: center; height: calc(1.2em + 0.375rem + 3px); }
   /* The narrowest phones: a little smaller still, so three tabs and three buttons fit. */
   @media (max-width: 22rem) {
     .tabs { gap: 0.375rem; }

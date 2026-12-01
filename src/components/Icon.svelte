@@ -11,8 +11,8 @@
     copy: 'M9 9h10v10H9zM5 15V5h10',
     up: 'M6 15l6-6 6 6',
     down: 'M6 9l6 6 6-6',
-    // A person standing, arms out: body measurements.
-    body: 'M12 2.5a2 2 0 100 4 2 2 0 000-4zM4.5 9l7.5 1.5L19.5 9M12 10.5V15M8.5 21.5L12 15l3.5 6.5',
+    // A person standing straight, arms at the sides: body measurements.
+    body: 'M12 2.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 21.5v-7.25L7 13.5V11a2.5 2.5 0 012.5-2.5h5A2.5 2.5 0 0117 11v2.5l-2 .75v7.25M12 15v6.5',
     // Went up or down since last time: small diagonal arrows.
     'up-right': 'M7 17L17 7M9 7h8v8',
     'down-right': 'M7 7l10 10M17 9v8H9',

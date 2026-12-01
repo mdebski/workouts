@@ -109,19 +109,23 @@ export function readings(body: Body, measureId: string, from?: ISODate): BodyEnt
 
 // ---- Formatting --------------------------------------------------------------
 
-const round = (n: number) => String(Math.round(n * 100) / 100);
+/** As read: up to two decimals. Averaged: one, or none from 100 up (1904 kcal, not 1903.62). */
+const round = (n: number, coarse: boolean) =>
+  coarse ? String(Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10) : String(Math.round(n * 100) / 100);
 
-/** A reading with its unit: "82.4 kg", "18.5%", "1650 kcal". */
-export function fmtReading(value: number, unit: string): string {
-  const n = round(value);
+/** A reading with its unit: "82.4 kg", "18.5%", "1650 kcal". `coarse` for averages. */
+export function fmtReading(value: number, unit: string, coarse = false): string {
+  const n = round(value, coarse);
   return !unit ? n : unit === '%' ? `${n}%` : `${n} ${unit}`;
 }
 
 /** A change between readings: "+0.8 kg", "−1.2%". Empty when there's none. */
-export function fmtBodyChange(from: number, to: number, unit: string): string {
+export function fmtBodyChange(from: number, to: number, unit: string, coarse = false): string {
   const d = to - from;
-  if (Math.abs(d) < 0.005) return '';
-  return (d > 0 ? '+' : '−') + fmtReading(Math.abs(d), unit);
+  const shown = fmtReading(Math.abs(d), unit, coarse);
+  // Nothing left once rounded: no change worth showing.
+  if (parseFloat(shown) === 0) return '';
+  return (d > 0 ? '+' : '−') + shown;
 }
 
 /** A number typed in a form: "82,4" or "82.4"; undefined if empty or not a number. */
@@ -130,4 +134,51 @@ export function parseReading(text: string): number | undefined {
   if (!t) return undefined;
   const n = Number(t);
   return Number.isFinite(n) ? n : NaN;
+}
+
+// ---- Smoothing -----------------------------------------------------------------
+
+/** Ranges long enough that day-to-day noise hides the trend: shown as a moving average. */
+export const isSmoothed = (range: Range) => range === '6m' || range === '1y' || range === 'all';
+
+/** How many days the average spans: two weeks over six months, longer as the span grows. */
+export function smoothingDays(spanDays: number): number {
+  return Math.max(14, Math.round(spanDays / 13 / 7) * 7);
+}
+
+/**
+ * The trend of some readings (oldest first): a weighted average, readings counting less the
+ * further they are from the day, out to half the window either side. Sampled at even steps
+ * from the first reading to the last, skipping stretches with no readings near, where the
+ * chart's line simply runs straight across.
+ */
+export function smooth(entries: BodyEntry[], windowDays: number): { date: ISODate; value: number }[] {
+  if (!entries.length) return [];
+  const start = entries[0].date;
+  const pos = entries.map((e) => dayPosition(start, e));
+  const half = windowDays / 2;
+  const sigma = windowDays / 4;
+  // The weighted average around a moment, or undefined with no readings near it.
+  const around = (at: number): number | undefined => {
+    let sum = 0;
+    let weight = 0;
+    pos.forEach((p, i) => {
+      const dist = Math.abs(p - at);
+      if (dist > half) return;
+      const w = Math.exp(-(dist * dist) / (2 * sigma * sigma));
+      sum += entries[i].value * w;
+      weight += w;
+    });
+    return weight > 0 ? sum / weight : undefined;
+  };
+  const end = diffDays(start, entries[entries.length - 1].date);
+  const step = Math.max(1, Math.round(windowDays / 14));
+  const out: { date: ISODate; value: number }[] = [];
+  // Every step, and always the last reading's day, so the trend reaches the end of the chart.
+  for (let d = 0; d <= end; d = d < end && d + step > end ? end : d + step) {
+    const v = around(d + 0.5);
+    if (v !== undefined) out.push({ date: addDays(start, d), value: v });
+    if (d === end) break;
+  }
+  return out;
 }

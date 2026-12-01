@@ -1,5 +1,5 @@
 import { assert, test } from 'vitest';
-import { cleanBody, dayPosition, emptyBody, mergeBody, rangeStart, readings } from '../src/lib/body.ts';
+import { cleanBody, dayPosition, emptyBody, mergeBody, rangeStart, readings, smooth, smoothingDays, fmtReading, fmtBodyChange } from '../src/lib/body.ts';
 import { migrate } from '../src/lib/core.ts';
 
 test('older data gets the default measures', () => {
@@ -38,4 +38,25 @@ test('ranges and positions', () => {
   assert.equal(rangeStart('1m', '2026-03-31'), '2026-03-01');
   assert.equal(rangeStart('all', '2026-03-31'), undefined);
   assert.equal(dayPosition('2026-01-01', { date: '2026-01-03', time: '06:00' }), 2.25);
+});
+
+test('smoothing: a weighted average around each step, ending on the last reading', () => {
+  const e = (date: string, value: number) => ({ id: date + value, measureId: 'weight', date, value });
+  const s = smooth([e('2026-01-01', 80), e('2026-01-02', 82), e('2026-01-02', 84), e('2026-01-03', 80), e('2026-02-20', 70)], 14);
+  assert.equal(s[0].date, '2026-01-01');
+  assert.equal(s.at(-1)!.date, '2026-02-20');
+  assert.equal(s.at(-1)!.value, 70, 'nothing else near the last reading');
+  assert.ok(s[0].value > 80 && s[0].value < 84, 'the start leans on its neighbours');
+  assert.ok(!s.some((p) => p.date > '2026-01-12' && p.date < '2026-02-10'), 'no points across the long gap');
+  assert.equal(smoothingDays(183), 14);
+  assert.equal(smoothingDays(366), 28);
+  assert.equal(smoothingDays(1100), 84);
+});
+
+test('averages are rounded coarser than readings', () => {
+  assert.equal(fmtReading(78.754, 'kg'), '78.75 kg');
+  assert.equal(fmtReading(78.754, 'kg', true), '78.8 kg');
+  assert.equal(fmtReading(1903.6, 'kcal', true), '1904 kcal');
+  assert.equal(fmtBodyChange(80, 80.02, 'kg', true), '');
+  assert.equal(fmtBodyChange(80, 79.36, '%', true), '−0.6%');
 });
