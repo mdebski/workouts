@@ -1,14 +1,14 @@
 // What the programme history charts show: for each exercise, one line per recorded value
 // that can be plotted (weights, times, counts, distances and grades), over the dates done.
 
-import { flatten } from './core.ts';
-import { diffDays } from './dates.ts';
+import { flatten, isLogged } from './core.ts';
 import { formatDuration } from './duration.ts';
 import { fmtNum, gradesOf, gradeRank, isGradeKind, isNumberKind, kindLabel, valuesFor } from './record.ts';
 import type { Exercise, ISODate, RecordKind, Workout } from './types.ts';
 
 export type ChartKind = Exclude<RecordKind, 'note'>;
-export interface ChartPoint { date: ISODate; value: number; workoutId: string }
+/** `slot` is the workout's place in the programme's run of done and missed workouts, oldest first. */
+export interface ChartPoint { date: ISODate; value: number; workoutId: string; slot: number }
 export interface ChartSeries {
   key: string;
   exercise: Exercise;
@@ -37,10 +37,11 @@ function valueOf(ex: Exercise, values: ReturnType<typeof valuesFor>, k: ChartKin
 
 /**
  * One series per plottable value of each exercise, in the order given, keeping only those
- * with something recorded. `done` must be oldest first. Repeats of a kind are told apart
+ * with something recorded. `timeline` is the programme's done and missed workouts, oldest
+ * first: each takes one step along the x axis, so missed ones leave a gap. Repeats of a kind are told apart
  * by their position ("the second weight"), so they survive edits to the record list.
  */
-export function chartSeries(exercises: Exercise[], done: Workout[]): ChartSeries[] {
+export function chartSeries(exercises: Exercise[], timeline: Workout[]): ChartSeries[] {
   const out: ChartSeries[] = [];
   for (const ex of exercises) {
     const kinds = new Map<ChartKind, number>();
@@ -51,15 +52,15 @@ export function chartSeries(exercises: Exercise[], done: Workout[]): ChartSeries
       for (const [k, n] of counts) kinds.set(k, Math.max(kinds.get(k) ?? 0, n));
     };
     seen(ex.record);
-    const instances = done.map((w) => ({ w, f: flatten(w.items).find((f) => f.ex.id === ex.id) }));
+    const instances = timeline.map((w, slot) => ({ w, slot, f: isLogged(w) ? flatten(w.items).find((f) => f.ex.id === ex.id) : undefined }));
     for (const { f } of instances) if (f) seen(f.ex.record);
     for (const [kind, count] of kinds) {
       for (let n = 0; n < count; n++) {
         const points: ChartPoint[] = [];
-        for (const { w, f } of instances) {
+        for (const { w, slot, f } of instances) {
           if (!f) continue;
           const value = valueOf(f.ex, valuesFor(f.ex, w.results[ex.id]), kind, n);
-          if (value !== undefined) points.push({ date: w.date, value, workoutId: w.id });
+          if (value !== undefined) points.push({ date: w.date, value, workoutId: w.id, slot });
         }
         if (points.length) out.push({ key: `${ex.id}:${kind}:${n}`, exercise: ex, kind, label: count > 1 ? `${kindLabel(kind)} ${n + 1}` : kindLabel(kind), points });
       }
@@ -110,6 +111,3 @@ export function niceTicks(kind: ChartKind, min: number, max: number, target = 4)
   for (let t = lo; t <= hi + step / 1000; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
   return { ticks, lo, hi };
 }
-
-/** Days from the first point, for placing points in time. */
-export const dayOffset = (first: ISODate, d: ISODate) => diffDays(first, d);

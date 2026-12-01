@@ -32,7 +32,8 @@
 
   let scroller = $state<HTMLDivElement>();
 
-  const series = $derived(chartSeries(rows.map((r) => r.ex), done));
+  // Done and missed workouts, oldest first: the charts' x axis.
+  const series = $derived(chartSeries(rows.map((r) => r.ex), [...columns].reverse()));
 
   // Table or charts. Remembered on this device.
   const VIEW_KEY = 'workouts:history-view';

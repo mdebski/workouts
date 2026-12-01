@@ -21,6 +21,17 @@ test('one series per plottable value, skipping notes and blanks', () => {
   ]);
 });
 
+test('each workout is one step along the axis, and missed ones leave a gap', () => {
+  const done = [
+    w('2026-01-01', { sq: { setsDone: 3, values: [60] } }),
+    w('2026-01-02', {}),
+    w('2026-03-01', { sq: { setsDone: 3, values: [65] } }),
+    w('2026-03-02', { sq: { setsDone: 3, values: [70] } }),
+  ];
+  const [s] = chartSeries([squat], done);
+  assert.deepEqual(s.points.map((p) => [p.date, p.slot]), [['2026-01-01', 0], ['2026-03-01', 2], ['2026-03-02', 3]]);
+});
+
 test('nothing recorded, no series', () => {
   assert.deepEqual(chartSeries([squat], [w('2026-01-01', { sq: { setsDone: 3 } })]), []);
 });

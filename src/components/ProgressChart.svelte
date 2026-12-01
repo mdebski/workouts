@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayOffset, fmtChange, fmtChartValue, niceTicks, type ChartSeries } from '../lib/charts.ts';
+  import { fmtChange, fmtChartValue, niceTicks, type ChartSeries } from '../lib/charts.ts';
   import { fmtShort, fmtDayAuto } from '../lib/dates.ts';
   import { fmtNum, gradesOf, isGradeKind } from '../lib/record.ts';
 
@@ -14,16 +14,13 @@
   const pts = $derived(series.points);
   const first = $derived(pts[0]);
   const last = $derived(pts[pts.length - 1]);
-  const span = $derived(dayOffset(first.date, last.date));
+  const span = $derived(last.slot - first.slot);
   const scale = $derived(niceTicks(series.kind, Math.min(...pts.map((p) => p.value)), Math.max(...pts.map((p) => p.value))));
 
   const plotW = $derived(Math.max(40, width - M.left - M.right));
   const plotH = H - M.top - M.bottom;
-  // Placed by date; when every point is on the same day, spread them evenly instead.
-  const xOf = (i: number) =>
-    pts.length === 1 ? M.left + plotW / 2
-      : span > 0 ? M.left + (dayOffset(first.date, pts[i].date) / span) * plotW
-        : M.left + (i / (pts.length - 1)) * plotW;
+  // Placed by workout, not by date: evenly spaced, with a wider gap where workouts were missed.
+  const xOf = (i: number) => (span > 0 ? M.left + ((pts[i].slot - first.slot) / span) * plotW : M.left + plotW / 2);
   const yOf = (v: number) => M.top + plotH - ((v - scale.lo) / (scale.hi - scale.lo || 1)) * plotH;
 
   const xy = $derived(pts.map((p, i) => [xOf(i), yOf(p.value)] as const));
