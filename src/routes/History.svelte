@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
+  import ProgressChart from '../components/ProgressChart.svelte';
+  import { chartSeries } from '../lib/charts.ts';
   import { db, getProgramme } from '../lib/state.svelte.ts';
   import { describePlan, isLogged, flatten, statusOf } from '../lib/core.ts';
   import { fmtRecorded, recordUnits } from '../lib/record.ts';
@@ -30,6 +32,27 @@
 
   let scroller = $state<HTMLDivElement>();
 
+  const series = $derived(chartSeries(rows.map((r) => r.ex), done));
+
+  // Table or charts. Remembered on this device.
+  const VIEW_KEY = 'workouts:history-view';
+  type View = 'table' | 'charts';
+  let view = $state<View>(readView());
+  function readView(): View {
+    try { return localStorage.getItem(VIEW_KEY) === 'charts' ? 'charts' : 'table'; } catch { return 'table'; }
+  }
+  function show(v: View) {
+    view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* not stored: fine */ }
+  }
+  // Arrow keys move between the two tabs, as in any tab list.
+  function tabKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    show(view === 'table' ? 'charts' : 'table');
+    document.getElementById(`history-tab-${view}`)?.focus();
+  }
+
   // Flipped: workouts down the side and exercises along the top. Remembered on this device.
   const FLIP_KEY = 'workouts:history-flipped';
   let flipped = $state(readFlip());
@@ -50,6 +73,25 @@
 <p class="muted lead">{done.length} done · {missed} missed</p>
 
 {#if columns.length}
+  <div class="seg" role="tablist" aria-label="History view">
+    {#each [['table', 'Table'], ['charts', 'Charts']] as const as [v, label] (v)}
+      <button id="history-tab-{v}" role="tab" aria-selected={view === v} aria-controls="history-panel" tabindex={view === v ? 0 : -1} onclick={() => show(v)} onkeydown={tabKey}>
+        <Icon name={v === 'table' ? 'table' : 'chart'} size={18} />{label}
+      </button>
+    {/each}
+  </div>
+{/if}
+
+{#if columns.length && view === 'charts'}
+  <div id="history-panel" role="tabpanel" aria-labelledby="history-tab-charts">
+    {#each series as s (s.key)}
+      <ProgressChart series={s} />
+    {:else}
+      <div class="card"><p><strong>Nothing to chart yet</strong></p><p class="muted">Weights, times, counts, distances and grades you record show here as they change.</p></div>
+    {/each}
+  </div>
+{:else if columns.length}
+  <div id="history-panel" role="tabpanel" aria-labelledby="history-tab-table">
   <!-- A scrollable region has to be focusable so it can be scrolled from the keyboard. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div class="scroller" bind:this={scroller} tabindex="0" role="region" aria-label="Done and missed workouts">
@@ -113,6 +155,7 @@
     </table>
   </div>
   <p class="legend muted"><span class="key missed-key">Missed</span><span class="key easy">Easy</span><span class="key hard">Hard</span><span class="key failed">Not finished</span></p>
+  </div>
 {:else}
   <div class="card"><p><strong>No finished workouts yet</strong></p><p class="muted">Each one you finish becomes a column here.</p></div>
 {/if}
@@ -121,6 +164,15 @@
 
 <style>
   .lead { margin: 0 0.25rem 0.75rem; }
+  /* Table or charts: a two-way switch, the chosen side lit in the accent. */
+  .seg { display: flex; gap: 0.25rem; padding: 0.25rem; margin-bottom: 0.75rem; border-radius: 99px; background: var(--card); }
+  .seg button {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+    min-height: 2.5rem; border: none; border-radius: 99px; background: none; color: var(--muted);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-selected='true'] { background: var(--accent); color: var(--accent-ink); }
   .scroller { overflow: auto; max-width: 100%; border-radius: var(--radius); }
   table { border-collapse: separate; border-spacing: 3px; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
   th, td { padding: 0.5rem 0.625rem; text-align: center; white-space: nowrap; border-radius: 8px; font-weight: 400; }

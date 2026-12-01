@@ -20,6 +20,7 @@
     share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6',
     // Flip a table: a table with a header row and column, and a two-way curved arrow round its top-left corner.
     transpose: 'M9 9h12v12H9zM9 13h12M13 9v12M13 3.5A9.5 9.5 0 003.5 13M11 1.5l2 2-2 2M1.5 11l2 2 2-2',
+    chart: 'M4 4v16h16M7 15l4-5 3 3 5-7',
     // Squeeze a list together: a line in the middle with arrows pressing in from above and below.
     collapse: 'M4 12h16M12 3v5M9 5l3 3 3-3M12 21v-5M9 19l3-3 3 3',
     link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
