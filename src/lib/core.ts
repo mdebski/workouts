@@ -330,8 +330,6 @@ export function matchingValueAt(from: Workout | undefined, ex: Exercise, i: numb
 export function copyValues(w: Workout, from: Workout): number {
   let n = 0;
   for (const { ex } of flatten(w.items)) {
-    // Activities record what happened that day, so there is nothing to carry over.
-    if (ex.type === 'activity') continue;
     const values = ex.record.map((_, i) => matchingValueAt(from, ex, i));
     if (!values.some((v) => v !== null)) continue;
     resultOf(w, ex.id).values = values;

@@ -414,3 +414,11 @@ test('values pair up by kind across workouts, and grades sort by difficulty', ()
   const rank = (g: string) => entryValue({ workout: now, ex: climbs, sets: 1, result: { setsDone: 1, values: [g] } });
   assert.ok(rank('7a+')! > rank('7a')! && rank('7a')! > rank('6c+')!, 'harder grades rank higher');
 });
+
+test('copying from last time includes activities', () => {
+  const run = (id: string) => ({ id, type: 'activity', name: 'Run', record: ['time', 'distance'] }) as Exercise;
+  const before = { id: 'a', name: 'Run', emoji: 'x', date: '2026-11-02', items: [run('r1')], results: { r1: { setsDone: 0, values: [1800, 5] } } } as Workout;
+  const now = { id: 'b', name: 'Run', emoji: 'x', date: '2026-11-04', items: [run('r2')], results: {} } as Workout;
+  assert.strictEqual(copyValues(now, before), 1);
+  assert.deepEqual(now.results.r2.values, [1800, 5]);
+});

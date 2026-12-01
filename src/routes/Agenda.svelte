@@ -46,6 +46,11 @@
   }
   const shown = $derived(compact ? days.filter((d) => d === today || byDate.has(d)) : days);
   const hasEarlier = $derived(db.workouts.some((w) => w.date < days[0]));
+  /** Four weeks further back, or as far as the latest earlier workout if that's further, so there's always one more. */
+  function showEarlier() {
+    const before = db.workouts.reduce<string | undefined>((m, w) => (w.date < days[0] && (!m || w.date > m) ? w.date : m), undefined);
+    pastDays = Math.max(pastDays + 28, before ? diffDays(before, today) : 0);
+  }
 
   /** How a workout's only exercise felt, if it was marked. */
   function soleFeel(w: Workout): Feel | undefined {
@@ -117,7 +122,7 @@
 </header>
 
 <div class="top-row">
-  {#if hasEarlier}<button class="btn small grow" onclick={() => (pastDays += 28)}>Show earlier</button>{/if}
+  {#if hasEarlier}<button class="btn small grow" onclick={showEarlier}>Show earlier</button>{/if}
   <button class="btn small grow" class:on={compact} aria-pressed={compact} onclick={toggleCompact}><Icon name="collapse" size={16} /> Hide empty days</button>
 </div>
 
