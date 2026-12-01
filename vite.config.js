@@ -14,6 +14,10 @@ export default defineConfig({
     svelte(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Our own service worker (src/sw.ts), so it can check every file of an update before using it.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Workouts',
@@ -33,7 +37,7 @@ export default defineConfig({
         ],
       },
       // Launch screens are only fetched by iOS when the app is added to the home screen; keep them out of the offline copy.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'], globIgnores: ['**/splash/**'] },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'], globIgnores: ['**/splash/**'] },
     }),
   ],
 });
