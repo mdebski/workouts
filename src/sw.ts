@@ -17,12 +17,12 @@ addPlugins([{
     // Read the whole file now, so a download that breaks off fails here.
     let body: ArrayBuffer;
     try { body = await response.clone().arrayBuffer(); } catch (e) {
-      console.warn(`Update given up: ${request.url} didn't download`, e);
+      console.warn(`Update failed: ${request.url} didn't download`, e);
       return null;
     }
     const problem = problemWith(request.url, response, body);
     if (problem) {
-      console.warn(`Update given up: ${request.url}: ${problem}`);
+      console.warn(`Update failed: ${request.url}: ${problem}`);
       return null;
     }
     return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
