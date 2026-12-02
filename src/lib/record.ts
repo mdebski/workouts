@@ -32,11 +32,81 @@ export const ROUTE_GRADES = ['3', '4a', '4b', '4c', '5a', '5b', '5c', '6a', '6a+
 /** Bouldering grades on the V scale, easiest first. */
 export const BOULDER_GRADES = ['VB', ...Array.from({ length: 18 }, (_, i) => `V${i}`)];
 
+/**
+ * A grade between two neighbours, written the usual short way: 6a/+ (6a to 6a+), 6a+/b
+ * (6a+ to 6b), 6c+/7a and 5c/6a across a number; V3/4 on the V scale.
+ */
+function slashName(lower: string, upper: string): string {
+  if (upper === `${lower}+`) return `${lower}/+`;
+  if (lower.startsWith('V')) return `${lower}/${upper.slice(1)}`;
+  if (lower.endsWith('+') && lower[0] === upper[0]) return `${lower}/${upper.slice(1)}`;
+  return `${lower}/${upper}`;
+}
+
+/**
+ * The slash grades worth offering: where climbers and gyms actually use them. In sport
+ * climbing that's from 5c/6a to 8b+/c; easier routes are rarely split that finely, and
+ * harder ones are graded by few. On the V scale, gyms split V0/1 to V8/9.
+ */
+const SLASH_RANGE = { route: ['5c', '8b+'], boulder: ['V0', 'V8'] } as const;
+
+/** Every grade on a scale, slash grades between their neighbours, easiest first. */
+function withSlashes(k: 'route' | 'boulder'): string[] {
+  const main = k === 'route' ? ROUTE_GRADES : BOULDER_GRADES;
+  const [from, to] = SLASH_RANGE[k].map((g) => main.indexOf(g));
+  return main.flatMap((g, i) => (i >= from && i <= to ? [g, slashName(g, main[i + 1])] : [g]));
+}
+const ALL = { route: withSlashes('route'), boulder: withSlashes('boulder') };
+
 export const isGradeKind = (k: RecordKind): k is 'route' | 'boulder' => k === 'route' || k === 'boulder';
 export const isNumberKind = (k: RecordKind): k is 'weight' | 'time' | 'count' | 'distance' => k === 'weight' || k === 'time' || k === 'count' || k === 'distance';
-export const gradesOf = (k: 'route' | 'boulder') => (k === 'route' ? ROUTE_GRADES : BOULDER_GRADES);
-/** A grade's place on its scale (higher is harder), or -1 if it isn't on it. */
-export const gradeRank = (k: 'route' | 'boulder', g: string) => gradesOf(k).indexOf(g);
+/** Every grade to pick from, slash grades included, easiest first. */
+export const gradesOf = (k: 'route' | 'boulder') => ALL[k];
+const mainOf = (k: 'route' | 'boulder') => (k === 'route' ? ROUTE_GRADES : BOULDER_GRADES);
+
+/**
+ * A grade's place on its scale (higher is harder), or -1 if it isn't on it. Whole grades
+ * count 0, 1, 2… as they always have; a slash grade sits halfway between its two.
+ */
+export function gradeRank(k: 'route' | 'boulder', g: string): number {
+  const main = mainOf(k).indexOf(g);
+  if (main >= 0) return main;
+  const i = ALL[k].indexOf(g);
+  return i < 0 ? -1 : mainOf(k).indexOf(ALL[k][i - 1]) + 0.5;
+}
+
+/** The grade at a place on the scale (see gradeRank): "7a", or "7a/+" halfway to 7a+. */
+export function gradeAt(k: 'route' | 'boulder', rank: number): string {
+  const main = mainOf(k);
+  const r = Math.round(rank * 2) / 2;
+  if (Number.isInteger(r)) return main[r] ?? '';
+  const lower = main[Math.floor(r)];
+  return lower && main[Math.ceil(r)] ? slashName(lower, main[Math.ceil(r)]) : '';
+}
+
+/**
+ * A typed grade on the scale, in any case and either way of writing a slash grade:
+ * "7A+" is 7a+, "v5" is V5, "7a/7a+" is 7a/+, "6b+/6c" is 6b+/c, "V3/V4" is V3/4.
+ */
+export function findGrade(k: 'route' | 'boulder', text: string): string | undefined {
+  const t = text.trim().toLowerCase().replace(/\s+/g, '');
+  const exact = ALL[k].find((g) => g.toLowerCase() === t);
+  if (exact) return exact;
+  const [a, b] = t.split('/');
+  if (b === undefined) return undefined;
+  const lo = mainOf(k).findIndex((g) => g.toLowerCase() === a);
+  if (lo < 0 || lo + 1 >= mainOf(k).length || mainOf(k)[lo + 1].toLowerCase() !== b) return undefined;
+  const name = slashName(mainOf(k)[lo], mainOf(k)[lo + 1]);
+  return ALL[k].includes(name) ? name : undefined;
+}
+
+/** "a grade", "half a grade", "1½ grades", "3 grades": how far apart two grades are. */
+export function gradeSteps(n: number): string {
+  const a = Math.abs(n);
+  if (a === 0.5) return 'half a grade';
+  if (a === 1) return '1 grade';
+  return `${Number.isInteger(a) ? a : `${Math.floor(a)}½`} grades`;
+}
 
 export type Unit = 'kg' | 's' | 'km' | '×';
 export const unitOfKind = (k: RecordKind): Unit | null =>

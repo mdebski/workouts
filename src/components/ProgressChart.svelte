@@ -2,7 +2,7 @@
   import LineChart from './LineChart.svelte';
   import { fmtChange, fmtChartValue, niceTicks, type ChartSeries } from '../lib/charts.ts';
   import { fmtShort } from '../lib/dates.ts';
-  import { fmtNum, gradesOf, isGradeKind } from '../lib/record.ts';
+  import { fmtNum, gradeAt, isGradeKind } from '../lib/record.ts';
 
   /** One recorded value of one exercise, workout by workout. */
   let { series }: { series: ChartSeries } = $props();
@@ -16,7 +16,7 @@
 
   // Axis labels are short; the unit is in the heading above.
   function tickLabel(v: number): string {
-    if (isGradeKind(series.kind)) return gradesOf(series.kind)[v] ?? '';
+    if (isGradeKind(series.kind)) return gradeAt(series.kind, v);
     if (series.kind === 'time') {
       const s = Math.round(v);
       return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}h` : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`;

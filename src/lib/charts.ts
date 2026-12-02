@@ -3,7 +3,7 @@
 
 import { flatten, isLogged } from './core.ts';
 import { formatDuration } from './duration.ts';
-import { fmtNum, gradesOf, gradeRank, isGradeKind, isNumberKind, kindLabel, valuesFor } from './record.ts';
+import { fmtNum, gradeAt, gradeRank, gradeSteps, isGradeKind, isNumberKind, kindLabel, valuesFor } from './record.ts';
 import type { Exercise, ISODate, RecordKind, Workout } from './types.ts';
 
 export type ChartKind = Exclude<RecordKind, 'note'>;
@@ -71,7 +71,7 @@ export function chartSeries(exercises: Exercise[], timeline: Workout[]): ChartSe
 
 /** A value as shown on the chart: "42.5 kg", "1min 30s", "12×", "5.2 km", "7a+". */
 export function fmtChartValue(kind: ChartKind, v: number): string {
-  if (isGradeKind(kind)) return gradesOf(kind)[Math.round(v)] ?? '';
+  if (isGradeKind(kind)) return gradeAt(kind, v);
   if (kind === 'time') return formatDuration(v);
   return kind === 'weight' ? `${fmtNum(v)} kg` : kind === 'distance' ? `${fmtNum(v)} km` : `${fmtNum(v)}×`;
 }
@@ -82,7 +82,7 @@ export function fmtChange(kind: ChartKind, from: number, to: number): string {
   if (Math.abs(d) < 1e-9) return '';
   const sign = d > 0 ? '+' : '−';
   const a = Math.abs(d);
-  if (isGradeKind(kind)) return `${sign}${a} grade${a === 1 ? '' : 's'}`;
+  if (isGradeKind(kind)) return `${sign}${gradeSteps(a)}`;
   return sign + fmtChartValue(kind, a);
 }
 

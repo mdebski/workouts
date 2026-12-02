@@ -7,7 +7,7 @@
   import { db, getProgramme, getWorkout, removeWorkout, restepFor } from '../lib/state.svelte.ts';
   import { itemsAt, stepLabel } from '../lib/progression.ts';
   import { clone, hasRecorded as resultHasRecorded, describePlan, exerciseFinished, recordsKg, copyValues, fmtNum, flatten, fmtSecs, isComplete, matchingValueAt, neighbours, previousDone, resultOf, setValueAt, statusOf, valueAt } from '../lib/core.ts';
-  import { fmtOne, gradeRank, isGradeKind, isNumberKind, kindLabel, paceOf } from '../lib/record.ts';
+  import { fmtOne, gradeRank, gradeSteps, isGradeKind, isNumberKind, kindLabel, paceOf } from '../lib/record.ts';
   import { fmtDay, fmtLong, isISODate, today as todayISO } from '../lib/dates.ts';
   import { go } from '../lib/router.svelte.ts';
   import { timer, type Phase } from '../lib/timer.svelte.ts';
@@ -210,7 +210,8 @@
       if (typeof now !== 'string' || typeof before !== 'string') return '';
       const diff = gradeRank(k, now) - gradeRank(k, before);
       if (diff === 0) return 'Same as last';
-      return `${Math.abs(diff)} ${Math.abs(diff) === 1 ? 'grade' : 'grades'} ${diff > 0 ? 'harder' : 'easier'}`;
+      const steps = gradeSteps(diff);
+      return `${steps[0].toUpperCase()}${steps.slice(1)} ${diff > 0 ? 'harder' : 'easier'}`;
     }
     const nums = (vs: RecordValue[]) => vs.filter((v): v is number => typeof v === 'number');
     const pick = (vs: number[]) => (vs.length ? (k === 'weight' ? Math.max(...vs) : vs[0]) : undefined);

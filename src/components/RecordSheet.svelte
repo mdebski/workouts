@@ -1,6 +1,6 @@
 <script lang="ts">
   import Sheet from './Sheet.svelte';
-  import { fmtNum, fmtOne, gradesOf, isGradeKind, kindLabel, paceOf } from '../lib/record.ts';
+  import { findGrade, fmtNum, fmtOne, gradesOf, isGradeKind, kindLabel, paceOf } from '../lib/record.ts';
   import { formatDuration, parseDuration } from '../lib/duration.ts';
   import type { Exercise, Feel, RecordKind, RecordValue } from '../lib/types.ts';
 
@@ -70,11 +70,11 @@
   const startGrade = (k: 'route' | 'boulder', i: number) =>
     typeof last[i] === 'string' && gradesOf(k).includes(last[i] as string) ? (last[i] as string) : k === 'route' ? '6a' : 'V3';
 
-  /** A typed grade, in any case: "7A+" is 7a+, "v5" is V5. Anything not on the scale is ignored. */
+  /** A typed grade, in any case: "7A+" is 7a+, "v5" is V5, "7a/7a+" is 7a/+. Anything not on the scale is ignored. */
   function readGrade(i: number, e: Event & { currentTarget: HTMLInputElement }) {
     const k = ex.record[i] as 'route' | 'boulder';
     const text = e.currentTarget.value.trim();
-    const g = gradesOf(k).find((x) => x.toLowerCase() === text.toLowerCase());
+    const g = findGrade(k, text);
     if (!text) draft[i] = null;
     else if (g) draft[i] = g;
     e.currentTarget.value = typeof draft[i] === 'string' ? (draft[i] as string) : '';
