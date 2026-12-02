@@ -172,10 +172,12 @@
   const nudgeStep = (k: RecordKind) => (k === 'time' ? 60 : k === 'distance' ? 0.5 : 1);
   const nudgeLabel = (k: RecordKind) => (k === 'time' ? 'one minute' : k === 'distance' ? '0.5 km' : 'one');
 
+  /** − / + beside an activity's amount: one step from the amount, or from last time's if none is set yet. */
   function nudge(w: Workout, ex: Exercise, d: 1 | -1) {
     const k = ex.record[0];
     const now = valueAt(w, ex, 0);
-    const next = (typeof now === 'number' ? now : 0) + d * nudgeStep(k);
+    const before = matchingValueAt(last, ex, 0);
+    const next = (typeof now === 'number' ? now : typeof before === 'number' ? before : 0) + d * nudgeStep(k);
     record(w, ex, 0, Math.max(0, Math.round(next * 100) / 100));
   }
 
@@ -488,10 +490,13 @@
       {#if bigAmount}
         {@const k = ex.record[0]}
         {@const v = valueAt(w, ex, 0)}
-        {@const n = typeof v === 'number' ? v : 0}
+        {@const before = matchingValueAt(last, ex, 0)}
+        <!-- Nothing recorded yet: greyed, showing last time's amount (where − and + start from), else 0. -->
+        {@const ghost = typeof v !== 'number'}
+        {@const n = typeof v === 'number' ? v : typeof before === 'number' ? before : 0}
         <div class="amount" role="group" aria-label="{ex.name}, {kindLabel(k).toLowerCase()}">
           <button class="step" aria-label="{nudgeLabel(k)} less" aria-disabled={!n} onclick={() => nudge(w, ex, -1)}><Icon name="minus" size={24} /></button>
-          <button class="value" aria-label="{fmtOne(k, n) || '0'}. Type a value" onclick={() => openValue(ex)}>
+          <button class="value" class:ghost aria-label="{ghost ? `Not recorded yet${typeof before === 'number' ? `; last time ${fmtOne(k, n)}` : ''}` : fmtOne(k, n) || '0'}. Type a value" onclick={() => openValue(ex)}>
             <span class="reading">{#if k === 'time'}<span class="num">{n ? formatDuration(n) : '0'}</span>{#if !n}<span class="unit">min</span>{/if}{:else}<span class="num">{fmtNum(n)}</span><span class="unit">{k === 'distance' ? 'km' : 'times'}</span>{/if}</span>
           </button>
           <button class="step" aria-label="{nudgeLabel(k)} more" onclick={() => nudge(w, ex, 1)}><Icon name="plus" size={24} /></button>
@@ -642,6 +647,8 @@
   .amount .step[aria-disabled='true'] { color: var(--line); }
   .amount .value { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 3.25rem; border: none; border-radius: 12px; background: none; color: var(--text); font: inherit; cursor: pointer; }
   .amount .value:hover { background: var(--raise); }
+  /* Last time's amount, shown until something is recorded: greyed like a hint. */
+  .amount .value.ghost { color: var(--muted); opacity: 0.7; }
   /* The number and its unit share a baseline; together they're centred against the buttons. */
   .amount .reading { display: inline-flex; align-items: baseline; gap: 0.375rem; }
   .amount .num { font-size: 2rem; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1; }

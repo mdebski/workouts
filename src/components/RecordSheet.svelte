@@ -56,6 +56,12 @@
   };
   const unitWord = (k: RecordKind) => (k === 'weight' ? 'kg' : k === 'distance' ? 'km' : k === 'count' ? 'times' : '');
   const shown = (k: RecordKind, v: RecordValue) => (typeof v !== 'number' ? '' : k === 'time' ? formatDuration(v) || '0' : fmtNum(v));
+  /**
+   * The greyed hint in an empty field: last time's value, which is where − and + start from.
+   * With nothing from last time, an example of how to type a time, or a dash.
+   */
+  const hint = (k: RecordKind, i: number) =>
+    typeof last[i] === 'number' ? shown(k, last[i]) : k === 'time' ? (ex.type === 'activity' ? '45min' : '45s') : '–';
 
   function readInto(i: number, e: Event & { currentTarget: HTMLInputElement }) {
     const k = ex.record[i];
@@ -133,7 +139,7 @@
                 placeholder={startGrade(k, 0)} value={typeof draft[0] === 'string' ? draft[0] : ''} onchange={(e) => readGrade(0, e)} />
             {:else}
               <input class="big" type="text" inputmode="decimal" autocomplete="off" aria-label="{labelOf(0)}, times"
-                placeholder="–" value={shown(k, draft[0])} onchange={(e) => readInto(0, e)} />
+                placeholder={hint(k, 0)} value={shown(k, draft[0])} onchange={(e) => readInto(0, e)} />
             {/if}
             <button type="button" class="big-step" aria-label="{labelOf(0)}: {isGradeKind(k) ? 'harder' : 'one more'}" onclick={() => step(0, 1)}>+</button>
           </div>
@@ -141,7 +147,7 @@
           {@const steps = stepsOf(k)}
           <label class="big-value">
             <input class="big" type="text" inputmode={k === 'time' ? 'text' : 'decimal'} autocomplete="off" aria-label="{labelOf(0)}{unitWord(k) ? `, ${unitWord(k)}` : ''}"
-              placeholder={k === 'time' ? (ex.type === 'activity' ? '45min' : '45s') : '–'} value={shown(k, draft[0])} onchange={(e) => readInto(0, e)} />
+              placeholder={hint(k, 0)} value={shown(k, draft[0])} onchange={(e) => readInto(0, e)} />
             {#if unitWord(k)}<span aria-hidden="true">{unitWord(k)}</span>{/if}
           </label>
           <div class="grid" style="--n: {steps.length}">
@@ -168,7 +174,7 @@
               <div class="number">
                 <button type="button" class="step" aria-label="{labelOf(i)}: less" onclick={() => step(i, -1)}>−</button>
                 <input type="text" inputmode={k === 'time' ? 'text' : 'decimal'} autocomplete="off" aria-label="{labelOf(i)}{unitWord(k) ? `, ${unitWord(k)}` : ''}"
-                  placeholder={k === 'time' ? (ex.type === 'activity' ? '45min' : '45s') : '–'} value={shown(k, draft[i])} onchange={(e) => readInto(i, e)} />
+                  placeholder={hint(k, i)} value={shown(k, draft[i])} onchange={(e) => readInto(i, e)} />
                 {#if unitWord(k)}<span class="unit" aria-hidden="true">{unitWord(k)}</span>{/if}
                 <button type="button" class="step" aria-label="{labelOf(i)}: more" onclick={() => step(i, 1)}>+</button>
               </div>
