@@ -139,7 +139,13 @@
       if (!last) phases.push({ label: `Off · ${ex.name} · ${i + 1} of ${ex.reps}`, kind: 'rest', seconds: ex.restSec });
     }
     // A few seconds to get into position first, as with holds.
-    timer.start([{ label: `Get ready · ${ex.name}`, kind: 'prepare', seconds: 3 }, ...phases], ex.id);
+    timer.start([...getReady(ex), ...phases], ex.id);
+  }
+
+  /** The count-in before a timed exercise or hold, as long as set in settings; none if set to 0. */
+  function getReady(ex: Exercise): Phase[] {
+    const seconds = db.settings.getReadySeconds;
+    return seconds > 0 ? [{ label: `Get ready · ${ex.name}`, kind: 'prepare', seconds }] : [];
   }
 
   /** Hold (e.g. plank): counts down the recorded time (the first one listed), then ticks the set. */
@@ -148,7 +154,7 @@
     const seconds = valueAt(w, ex, slot);
     if (typeof seconds !== 'number' || !seconds) return openValue(ex);
     touch(w);
-    timer.start([{ label: `Get ready · ${ex.name}`, kind: 'prepare', seconds: 3 }, { label: `Hold · ${ex.name}`, kind: 'work', seconds, onEnd: () => {
+    timer.start([...getReady(ex), { label: `Hold · ${ex.name}`, kind: 'work', seconds, onEnd: () => {
       const r = resultOf(w, ex.id);
       if (r.setsDone < sets) { r.setsDone++; afterTick(w, ex, sets, ss, true); }
     } }], ex.id);

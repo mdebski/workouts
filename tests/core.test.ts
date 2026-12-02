@@ -378,6 +378,9 @@ test('migrate validates input', () => {
   assert.throws(() => migrate({ version: 2, programmes: [], workouts: [] }));
   assert.throws(() => migrate({ version: 1, programmes: [], workouts: [{ id: 'x', date: 'tomorrow', items: [] }] }));
   assert.deepEqual(migrate({ version: 1, programmes: [], workouts: [], settings: { weightSteps: [] } }).settings.weightSteps, [1.25, 2.5, 5]);
+  assert.equal(migrate({ version: 1, programmes: [], workouts: [], settings: {} }).settings.getReadySeconds, 5, 'the count-in defaults to 5 s');
+  assert.equal(migrate({ version: 1, programmes: [], workouts: [], settings: { getReadySeconds: 0 } }).settings.getReadySeconds, 0, 'off is kept');
+  assert.equal(migrate({ version: 1, programmes: [], workouts: [], settings: { getReadySeconds: 99 } }).settings.getReadySeconds, 5, 'out of range: the default');
   assert.deepEqual(migrate({ version: 1, programmes: [], workouts: [] }).settings.emoji, ['🏋️', '🏃', '🧘'], 'older backups get the default icons');
   assert.deepEqual(migrate({ version: 1, programmes: [], workouts: [], settings: { weightSteps: [5], emoji: ['🚴', ' 🚴 ', '⚽'] } }).settings.emoji, ['🚴', '⚽'], 'duplicates are dropped');
 });

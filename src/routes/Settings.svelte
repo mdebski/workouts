@@ -4,7 +4,7 @@
   import Icon from '../components/Icon.svelte';
   import Sheet from '../components/Sheet.svelte';
   import { db, mergeIn, rememberEmoji, replaceAll, snapshot } from '../lib/state.svelte.ts';
-  import { fmtNum, mergeData, migrate, type MergeSummary } from '../lib/core.ts';
+  import { GET_READY_MAX, fmtNum, mergeData, migrate, type MergeSummary } from '../lib/core.ts';
   import { mergeBody } from '../lib/body.ts';
   import { bodyFrom, parseBodyTable, type BodyImport, type ImportColumn } from '../lib/bodyImport.ts';
   import { fmtShort } from '../lib/dates.ts';
@@ -255,8 +255,13 @@
   </form>
 </div>
 
-<h2>Timer sounds</h2>
+<h2>Timers</h2>
 <div class="card">
+  <label class="field">
+    <span>Get ready before timed exercises <span class="muted">· {db.settings.getReadySeconds ? `${db.settings.getReadySeconds} s` : 'off'}</span></span>
+    <input type="range" min="0" max={GET_READY_MAX} step="1" bind:value={db.settings.getReadySeconds} />
+  </label>
+  <p class="muted ready-note">A count-in to get into position before timed exercises and holds start. Kept with your backups.</p>
   <label class="field">
     <span>Beep volume <span class="muted">· {volume ? `${volume}%` : 'off'}</span></span>
     <input type="range" min="0" max="100" step="10" bind:value={volume} onchange={saveVolume} />
@@ -330,6 +335,7 @@
   /* The main way to back up gets a row of its own; Export and Import share the next one. */
   .share { flex: 1 0 100%; }
   .update { margin-top: 0.75rem; }
+  .ready-note { margin: -0.375rem 0 1rem; }
   .sounds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; }
   .sounds .btn { padding-inline: 0.25rem; }
   .icons { list-style: none; margin: 0.75rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }

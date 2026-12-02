@@ -15,11 +15,15 @@ export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().to
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
+/** The count-in before timed exercises and holds, unless changed in settings; and its longest. */
+export const GET_READY_DEFAULT = 5;
+export const GET_READY_MAX = 30;
+
 export const emptyData = (): Data => ({
   version: 1,
   programmes: [],
   workouts: [],
-  settings: { weightSteps: [1.25, 2.5, 5], emoji: ['🏋️', '🏃', '🧘'] },
+  settings: { weightSteps: [1.25, 2.5, 5], emoji: ['🏋️', '🏃', '🧘'], getReadySeconds: GET_READY_DEFAULT },
   body: emptyBody(),
 });
 
@@ -157,7 +161,10 @@ export function migrate(raw: unknown): Data {
   const weightSteps = Array.isArray(steps) && steps.every((n) => typeof n === 'number' && n > 0) && steps.length ? steps : emptyData().settings.weightSteps;
   const icons = r.settings?.emoji;
   const emoji = Array.isArray(icons) && icons.every((e) => typeof e === 'string' && e.trim()) ? [...new Set(icons.map((e) => e.trim()))].slice(0, 40) : emptyData().settings.emoji;
-  return { version: 1, programmes: r.programmes, workouts: r.workouts, settings: { weightSteps, emoji }, body: r.body };
+  // Older data had no setting: the count-in was 3 seconds then, and is the new default now.
+  const ready = r.settings?.getReadySeconds;
+  const getReadySeconds = typeof ready === 'number' && Number.isInteger(ready) && ready >= 0 && ready <= GET_READY_MAX ? ready : GET_READY_DEFAULT;
+  return { version: 1, programmes: r.programmes, workouts: r.workouts, settings: { weightSteps, emoji, getReadySeconds }, body: r.body };
 }
 
 // ---- Exercises -------------------------------------------------------------

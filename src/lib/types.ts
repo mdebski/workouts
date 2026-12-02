@@ -136,6 +136,8 @@ export interface Settings {
   weightSteps: number[];
   /** Quick icon choices in the forms. Icons you pick that aren't here get added. */
   emoji: string[];
+  /** The "Get ready" count-in before timed exercises and holds, in seconds; 0 starts straight away. */
+  getReadySeconds: number;
 }
 
 /** Something measured about the body now and then: weight, body fat, BMR, a waist… */
