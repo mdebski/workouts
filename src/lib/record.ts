@@ -34,19 +34,19 @@ export const BOULDER_GRADES = ['VB', ...Array.from({ length: 18 }, (_, i) => `V$
 
 /**
  * A grade between two neighbours, written the usual short way: 6a/+ (6a to 6a+), 6a+/b
- * (6a+ to 6b), 6c+/7a and 5c/6a across a number; V3/4 on the V scale.
+ * (6a+ to 6b), 6c+/7a and 5c/6a across a number. On the V scale it's a plus: V5+ is V5 to V6.
  */
 function slashName(lower: string, upper: string): string {
+  if (lower.startsWith('V')) return `${lower}+`;
   if (upper === `${lower}+`) return `${lower}/+`;
-  if (lower.startsWith('V')) return `${lower}/${upper.slice(1)}`;
   if (lower.endsWith('+') && lower[0] === upper[0]) return `${lower}/${upper.slice(1)}`;
   return `${lower}/${upper}`;
 }
 
 /**
- * The slash grades worth offering: where climbers and gyms actually use them. In sport
+ * The in-between grades worth offering: where climbers and gyms actually use them. In sport
  * climbing that's from 5c/6a to 8b+/c; easier routes are rarely split that finely, and
- * harder ones are graded by few. On the V scale, gyms split V0/1 to V8/9.
+ * harder ones are graded by few. On the V scale, V0+ to V8+.
  */
 const SLASH_RANGE = { route: ['5c', '8b+'], boulder: ['V0', 'V8'] } as const;
 
@@ -71,7 +71,8 @@ const mainOf = (k: 'route' | 'boulder') => (k === 'route' ? ROUTE_GRADES : BOULD
 export function gradeRank(k: 'route' | 'boulder', g: string): number {
   const main = mainOf(k).indexOf(g);
   if (main >= 0) return main;
-  const i = ALL[k].indexOf(g);
+  // Written another way (a boulder saved as "V3/4" for a while is V3+).
+  const i = ALL[k].indexOf(ALL[k].includes(g) ? g : (findGrade(k, g) ?? ''));
   return i < 0 ? -1 : mainOf(k).indexOf(ALL[k][i - 1]) + 0.5;
 }
 
@@ -85,15 +86,17 @@ export function gradeAt(k: 'route' | 'boulder', rank: number): string {
 }
 
 /**
- * A typed grade on the scale, in any case and either way of writing a slash grade:
- * "7A+" is 7a+, "v5" is V5, "7a/7a+" is 7a/+, "6b+/6c" is 6b+/c, "V3/V4" is V3/4.
+ * A typed grade on the scale, in any case and either way of writing an in-between grade:
+ * "7A+" is 7a+, "v5" is V5, "7a/7a+" is 7a/+, "6b+/6c" is 6b+/c; "v3/4" or "V3/V4" is V3+.
  */
 export function findGrade(k: 'route' | 'boulder', text: string): string | undefined {
   const t = text.trim().toLowerCase().replace(/\s+/g, '');
   const exact = ALL[k].find((g) => g.toLowerCase() === t);
   if (exact) return exact;
-  const [a, b] = t.split('/');
-  if (b === undefined) return undefined;
+  const [a, raw] = t.split('/');
+  if (raw === undefined) return undefined;
+  // "V3/4": the second grade's V can be left out.
+  const b = k === 'boulder' && /^\d/.test(raw) ? `v${raw}` : raw;
   const lo = mainOf(k).findIndex((g) => g.toLowerCase() === a);
   if (lo < 0 || lo + 1 >= mainOf(k).length || mainOf(k)[lo + 1].toLowerCase() !== b) return undefined;
   const name = slashName(mainOf(k)[lo], mainOf(k)[lo + 1]);
